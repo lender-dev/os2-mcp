@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pricing-engine": {
+      "type": "http",
+      "url": "https://api.lender.dev/api/mcp"
+    }
+  }
+}

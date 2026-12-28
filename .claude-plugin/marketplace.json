@@ -1,0 +1,16 @@
+{
+  "name": "pricing-engine-mcp",
+  "description": "The Pricing Engine plugin: its MCP server and skills.",
+  "owner": {
+    "name": "Pricing Engine",
+    "url": "https://app.lender.dev"
+  },
+  "plugins": [
+    {
+      "name": "pricing-engine",
+      "source": "./",
+      "description": "Work in Pricing Engine from your AI client: deals, documents, conditions, pricing, term sheets and Template Studio, as the signed-in user with their permissions.",
+      "version": "1.0.3"
+    }
+  ]
+}
