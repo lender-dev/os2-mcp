@@ -1,7 +1,7 @@
 {
   "name": "pricing-engine",
   "displayName": "Pricing Engine",
-  "version": "1.0.3",
+  "version": "2.0.0",
   "description": "Work in Pricing Engine from your AI client: deals, documents, conditions, pricing, term sheets and Template Studio, as the signed-in user with their permissions.",
   "author": {
     "name": "Pricing Engine",

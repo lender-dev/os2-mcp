@@ -10,7 +10,7 @@
       "name": "pricing-engine",
       "source": "./",
       "description": "Work in Pricing Engine from your AI client: deals, documents, conditions, pricing, term sheets and Template Studio, as the signed-in user with their permissions.",
-      "version": "1.0.3"
+      "version": "2.0.0"
     }
   ]
 }

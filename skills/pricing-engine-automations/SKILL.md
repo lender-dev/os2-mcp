@@ -5,14 +5,16 @@ description: "Build, fix, run and schedule automations in the Pricing Engine Aut
 
 # The Automations workspace
 
+> **Profile:** `?profile=automations` for the automations and environments, plus `?profile=extended` for `integration_get` and `?profile=crm` for `integration_list` (scope: 'crm'). Without `automations` these tools are not in the list.
+
 Automations is a separate workspace of Pricing Engine. Its tools exist only for users with Automations access; when they are missing, an admin has not granted it. These automations are not CRM workflows: they live in their own table, run on Pricing Engine's workflow engine and scheduler, and log their runs per node.
 
 ## Ground rules
 
-- **Read the catalog before building.** `getAutomationNodeCatalog` with no arguments gives the builder guide (triggers, schedules, `{{@node:Label.path}}` variables, items, branching, loops, Code helpers, connections) and every node type. Call it again with `types` for the settings, output, handles and an example of the ones you will use. Do not guess settings keys.
+- **Read the catalog before building.** `automation_catalog_get` with no arguments gives the builder guide (triggers, schedules, `{{@node:Label.path}}` variables, items, branching, loops, Code helpers, connections) and every node type. Call it again with `types` for the settings, output, handles and an example of the ones you will use. Do not guess settings keys.
 - **Visibility.** You see your organization's automations and the shared ones (no organization). Runs are your organization's. Something you can't see answers `NOT_FOUND`.
-- **Live means live.** An active automation fires on its own. `editAutomation`, `restoreAutomationVersion` and `assignAutomationEnvironment` on an active automation change what its next run does, so they wait for `confirm`. On an inactive one they don't. `createAutomation` and `duplicateAutomation` make inactive automations.
-- **Runs really execute.** `runAutomation` and `rerunAutomationRun` write data, call vendors and scrape portals, on the same engine the scheduler uses. They wait for `confirm`.
+- **Live means live.** An active automation fires on its own. `automation_save` (action: 'edit'), `automation_save` (action: 'restore_version') and `automation_save` (action: 'assign_environment') on an active automation change what its next run does, so they wait for `confirm`. On an inactive one they don't. `automation_save` (action: 'save', the default) and `automation_save` (action: 'duplicate') make inactive automations.
+- **Runs really execute.** `automation_run` and `automation_run` (action: 'rerun') write data, call vendors and scrape portals, on the same engine the scheduler uses. They wait for `confirm`.
 - **No secrets in nodes.** Credentials live on connections. Bind a node to one with `connection_id`; integration nodes default to the run's connection. Pasting a password, token or key into node settings is refused, and run payloads come back with credentials replaced by `[redacted]`.
 
 ## API keys
@@ -23,15 +25,15 @@ An organization API key reaches these tools over /api/mcp only when two things a
 
 | Id | Looks like | Comes from |
 |----|------------|------------|
-| automation `id` | uuid | `listAutomations` |
-| node id | string such as `find` or `node-…` | `getAutomation` (`graph.nodes[].id`) |
-| run `id` | uuid | `listAutomationRuns`, `runAutomation` |
-| environment `slug` / `id` | `nadlan` / integer | `listAutomationEnvironments` |
-| connection id | uuid | `getAutomationEnvironment` (`connections[].id`), `listIntegrations` |
+| automation `id` | uuid | `automation_list` |
+| node id | string such as `find` or `node-…` | `automation_get` (`graph.nodes[].id`) |
+| run `id` | uuid | `automation_run_list`, `automation_run` |
+| environment `slug` / `id` | `nadlan` / integer | `automation_environment_list` |
+| connection id | uuid | `automation_environment_get` (`connections[].id`), `integration_list` |
 
 ## Editing a graph
 
-`editAutomation` (and `createAutomation`, and `runAutomation` for a draft test) take `operations`, applied in order, all or nothing:
+`automation_save` (action: 'edit') (and `automation_save` (action: 'save') for a new one, and `automation_run` for a draft test) take `operations`, applied in order, all or nothing:
 
 - `set_trigger` - `trigger_type` (Manual, Schedule, Webhook, Execute Workflow) and `settings` such as scheduleCron, scheduleTimezone.
 - `add_node` - `type` from the catalog, `after` a node (default: the only leaf), `handle` for a branching predecessor, `config`, `connection_id`, and a `ref` so later operations can address it.
@@ -40,25 +42,25 @@ An organization API key reaches these tools over /api/mcp only when two things a
 - `delete_node` - what pointed at it then points at what it pointed at.
 - `change_node_type`, `configure_node` - settings merge unless `replace_config`; also `label`, `enabled`, `continue_on_fail`, `connection_id`.
 
-Every edit returns the new graph and `issues`. Errors block `activateAutomation`; warnings point at hazards, such as `unguarded_loop_write` (a loop writing straight to the database, which sends empty values when its input is empty).
+Every edit returns the new graph and `issues`. Errors block `automation_status_set`; warnings point at hazards, such as `unguarded_loop_write` (a loop writing straight to the database, which sends empty values when its input is empty).
 
 ## Changing a live job safely
 
-1. `getAutomation` and read its recent runs; `getAutomationRun` on a failed one shows which node failed and what each node received and returned.
-2. Try the fix without saving: `runAutomation` with `operations` (a draft test run), then `getAutomationRun` until it finishes.
-3. Save it with `editAutomation` (this asks for confirmation on a live automation). The replaced graph is kept as a version; `restoreAutomationVersion` puts it back.
-4. For bigger changes: `duplicateAutomation`, build and test the copy, then `activateAutomation` the copy and `deactivateAutomation` the original.
+1. `automation_get` and read its recent runs; `automation_run_get` on a failed one shows which node failed and what each node received and returned.
+2. Try the fix without saving: `automation_run` with `operations` (a draft test run), then `automation_run_get` until it finishes.
+3. Save it with `automation_save` (action: 'edit') (this asks for confirmation on a live automation). The replaced graph is kept as a version; `automation_save` (action: 'restore_version') puts it back.
+4. For bigger changes: `automation_save` (action: 'duplicate'), build and test the copy, then `automation_status_set` the copy and `automation_status_set` (status: 'inactive') the original.
 
 ## Lifecycle
 
-`renameAutomation` changes the name or description. `archiveAutomation` (with `confirm`) stops it and hides it; `restoreAutomation` brings it back with the active flag it had. `deleteAutomation` (with `confirm`) permanently removes an archived automation of your organization, and is refused while a button, input logic rule or AI tool still runs it.
+`automation_save` (action: 'rename') changes the name or description. `automation_status_set` (status: 'archived') (with `confirm`) stops it and hides it; `automation_status_set` (status: 'restored') brings it back with the active flag it had. `automation_status_set` (status: 'deleted') (with `confirm`) permanently removes an archived automation of your organization, and is refused while a button, input logic rule or AI tool still runs it.
 
 ## Building a scheduled integration job
 
-1. Find the environment: `listAutomationEnvironments`, then `getAutomationEnvironment` for its integration nodes and this organization's connections. The scheduler runs a tools automation once per organization-scope connection.
-2. `createAutomation` with operations: `set_trigger` Schedule with scheduleCron and scheduleTimezone, then the nodes.
-3. `assignAutomationEnvironment` to make it that environment's tools job. Each run's trigger then outputs `integration_setup_id`, which integration nodes use and other nodes read as `{{@trigger-1:Trigger.integration_setup_id}}` (use your trigger's id).
-4. Test with `runAutomation` (pass `connection_id` when there are several connections), check `getAutomationRun`, then `activateAutomation`.
+1. Find the environment: `automation_environment_list`, then `automation_environment_get` for its integration nodes and this organization's connections. The scheduler runs a tools automation once per organization-scope connection.
+2. `automation_save` (action: 'save') with operations: `set_trigger` Schedule with scheduleCron and scheduleTimezone, then the nodes.
+3. `automation_save` (action: 'assign_environment') to make it that environment's tools job. Each run's trigger then outputs `integration_setup_id`, which integration nodes use and other nodes read as `{{@trigger-1:Trigger.integration_setup_id}}` (use your trigger's id).
+4. Test with `automation_run` (pass `connection_id` when there are several connections), check `automation_run_get`, then `automation_status_set`.
 
 Typical shapes: an order-status or comment sync reads rows (`database/get-many`), loops (`Loop Over Batches`, handle batch), calls the vendor per row (an integration node such as `Nadlan: SOAP` with operation get-comments), guards with a `Condition`, then writes (`database/update` or `database/insert`).
 
@@ -70,8 +72,8 @@ Typical shapes: an order-status or comment sync reads rows (`database/get-many`)
 
 ## Runs
 
-`listAutomationRuns` filters by automation, status (running, success, error, cancelled) and start time. `getAutomationRun` returns each node's status, error, timing, input and output; pass `node_id` for one node's full payload. `rerunAutomationRun` repeats a run's trigger input on the current graph. `cancelAutomationRun` stops a running run after its current node.
+`automation_run_list` filters by automation, status (running, success, error, cancelled) and start time. `automation_run_get` returns each node's status, error, timing, input and output; pass `node_id` for one node's full payload. `automation_run` (action: 'rerun') repeats a run's trigger input on the current graph. `automation_run` (action: 'cancel') stops a running run after its current node.
 
 ## Environments
 
-The builder calls the integration catalog Environments: one entry per integration, holding the variables a connection to it stores. Every organization shares the catalog, so only internal admins change it: `createAutomationEnvironment`, `updateAutomationEnvironment`, and `archiveAutomationEnvironment` (it is deactivated, never deleted, because connections and nodes reference it). Connections, the per-organization credentials for an environment, are created and their secrets entered on Settings > Integrations; read them with `getAutomationEnvironment` or `getIntegration`.
+The builder calls the integration catalog Environments: one entry per integration, holding the variables a connection to it stores. Every organization shares the catalog, so only internal admins change it: `automation_environment_save` (action: 'save', the default), `automation_environment_save` (action: 'update', with `id`), and `automation_environment_save` (action: 'archive') (it is deactivated, never deleted, because connections and nodes reference it). Connections, the per-organization credentials for an environment, are created and their secrets entered on Settings > Integrations; read them with `automation_environment_get` or `integration_get`.

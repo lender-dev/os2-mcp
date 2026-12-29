@@ -5,14 +5,16 @@ description: "Use when a Pricing Engine field is calculated by SQL, when explain
 
 # Reading and diagnosing Logic Builder SQL
 
-Fields can be calculated by a SQL action. Use `getInputLogic` to read the rule (conditions plus the full SQL text) and `evaluateInputSql` to run it for a deal and see what it returns. You cannot pass your own SQL; if a query is wrong, say what is wrong and what it should be, and the user pastes the fix into the Logic Builder.
+> **Profile:** `?profile=extended` for `deal_field_sql_evaluate`; the rest of the playbook uses default-tier reads (`deal_get` with `include: ['logic']`).
+
+Fields can be calculated by a SQL action. Use `deal_get` (include: ['logic']) to read the rule (conditions plus the full SQL text) and `deal_field_sql_evaluate` to run it for a deal and see what it returns. You cannot pass your own SQL; if a query is wrong, say what is wrong and what it should be, and the user pastes the fix into the Logic Builder.
 
 The Logic Builder assistant uses the same notes below, so a query you propose should follow them. Everything here was verified against the live database.
 
 ## Diagnosing a field that looks wrong
 
-1. Read the rule with `getInputLogic`. Check which condition picked the SQL action: a different action may have won.
-2. Run `evaluateInputSql`. If the result differs from the stored value, the stored value is older, a manual override exists, or another rule won.
+1. Read the rule with `deal_get` (include: ['logic']). Check which condition picked the SQL action: a different action may have won.
+2. Run `deal_field_sql_evaluate`. If the result differs from the stored value, the stored value is older, a manual override exists, or another rule won.
 3. Compare the SQL with the notes: wrong root id (deal versus record versus scenario), the wrong source table, string values not cast, a dropdown answer that is not one of the allowed options, or a result with more than one row or column.
 
 # Logic Builder SQL: core rules

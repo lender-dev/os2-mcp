@@ -24,6 +24,33 @@ Then click Connect next to pricing-engine in Cursor Settings, MCP, to sign in.
 
 The first connection opens a Pricing Engine sign-in and asks you to approve access.
 
+## Tools and profiles
+
+The server publishes a curated set of tools named `<domain>_<resource>_<verb>` in snake_case (`deal_get`, `document_update`, `crm_record_list`). One tool often covers several actions through an argument — `action`, `kind`, `record_type`, `channel`, `scope`, `status` — and `include` folds a related read into the same answer. Read a tool's schema before assuming a capability is missing.
+
+What a connection sees depends on the `?profile=` query parameter on the MCP URL:
+
+| Profile | Adds |
+|---------|------|
+| *(none)* | Everyday lending: deals, tasks, conditions, documents, chat, applications, pricing, term sheets, templates, signatures, records, email |
+| `extended` | Less frequent lending actions: SQL evaluation, document reprocessing, chat edits, signature drafts, term sheet configuration, integrations, application upload/download, borrower and entity creation, web search |
+| `crm` | The CRM workspace |
+| `sheets` | The Sheets workspace |
+| `automations` | The Automations workspace |
+| `studio` | Template Studio: document templates, email templates, landing pages, Studio forms |
+| `settings` | The Application builder and Request forms |
+| `full` | Everything |
+
+Combine modules with commas. For example, to add the CRM and Sheets workspaces, set the server URL to:
+
+```
+https://api.lender.dev/api/mcp?profile=crm,sheets
+```
+
+A profile only narrows what the signed-in user may do: their organization, policies and workspace access still apply, and a module they cannot open contributes nothing even when it is requested.
+
+The camelCase tool names from 1.x (`findDeals`, `getDeal`, `updateDealFields`) still work for one release and answer with the name that replaced them, but they are not listed. Update saved prompts and workflows to the snake_case names.
+
 ## Skills
 
 - **pricing-engine**: How to work with the Pricing Engine lending platform through its MCP tools: organizations, confirmations, ids, the input catalog, and which focused skill to load. Use when the user mentions Pricing Engine, deals, loans, borrowers, pricing, term sheets, conditions or Template Studio, or before the first Pricing Engine tool call in a conversation.
